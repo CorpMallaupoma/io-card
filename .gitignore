@@ -1,0 +1,26 @@
+# Dependencias Node
+node_modules/
+dist/
+
+# Variables de entorno sensibles (nunca al repo)
+.env
+
+# Build artifacts NestJS
+*.tsbuildinfo
+
+# AWS CDK
+infra/cdk.out/
+
+# Visual companion brainstorm
+.superpowers/
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes locales
+.docker-data/
