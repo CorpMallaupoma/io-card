@@ -2,21 +2,23 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { HttpExceptionFilter } from './filters/http-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
-    bufferLogs: true,   // Acumula logs hasta que el logger pino esté listo
+    bufferLogs: true,
   });
 
-  // Reemplaza el logger default de NestJS con nestjs-pino (JSON estructurado)
   app.useLogger(app.get(Logger));
 
-  // ValidationPipe global: valida todos los @Body() usando class-validator automáticamente
+  // Filter global: estandariza TODOS los errores HTTP al envelope { status, message, data, requestId, code }
+  app.useGlobalFilters(new HttpExceptionFilter());
+
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist:            true,   // Elimina propiedades no declaradas en el DTO
-      forbidNonWhitelisted: true,   // Error 400 si llegan propiedades desconocidas
-      transform:            true,   // Convierte strings a number/boolean según el DTO
+      whitelist:            true,
+      forbidNonWhitelisted: true,
+      transform:            true,
     }),
   );
 

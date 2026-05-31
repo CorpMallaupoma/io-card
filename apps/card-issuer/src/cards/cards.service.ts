@@ -2,7 +2,14 @@ import { Injectable, Logger, ConflictException, ForbiddenException } from '@nest
 import { DynamoService } from '../dynamo/dynamo.service';
 import { KafkaProducerService } from '../kafka/kafka.producer';
 import { IssueCardDto, TOPICS, CardEventData } from '@shared';
-import { randomUUID } from 'crypto';    // Node 20 nativo — evita dependencia ESM de uuid
+import { randomUUID } from 'crypto';
+
+export interface IssueCardResponse {
+  status:    'pending';
+  message:   string;
+  data:      { status: 'PENDING'; retryAfter: null };
+  requestId: string;
+}
 
 @Injectable()
 export class CardsService {
@@ -13,29 +20,40 @@ export class CardsService {
     private readonly kafka:  KafkaProducerService,
   ) {}
 
-  async issueCard(dto: IssueCardDto): Promise<{ requestId: string; status: string }> {
-    const pk        = `CUSTOMER#${dto.customer.documentNumber}`; // Clave única del cliente
-    const requestId = randomUUID();                              // UUID v4 nativo Node 20
+  async issueCard(dto: IssueCardDto): Promise<IssueCardResponse> {
+    const pk        = `CUSTOMER#${dto.customer.documentNumber}`;
+    // requestId se genera al inicio para incluirlo tanto en éxito como en errores
+    const requestId = randomUUID();
 
     // 1. Verificar si el cliente ya tiene tarjeta activa
     const existing = await this.dynamo.getByPk(pk);
 
     if (existing?.hasCard) {
       this.logger.warn({ msg: 'card_blocked', pk, requestId });
-      throw new ConflictException('Ya tienes una tarjeta activa');
+      // El body enriquecido es detectado por HttpExceptionFilter para formatear la respuesta
+      throw new ConflictException({
+        requestId,
+        message: 'Ya tienes una tarjeta activa',
+        data:    null,
+      });
     }
 
-    // 2. Verificar si el cliente está en período de cooldown (rechazado recientemente)
-    const nowSec = Math.floor(Date.now() / 1000);   // Timestamp Unix en segundos (= TTL DynamoDB)
+    // 2. Verificar si el cliente está en período de cooldown
+    const nowSec = Math.floor(Date.now() / 1000);
     if (existing?.isEvaluated && existing?.nextEvaluationDate > nowSec) {
-      const daysLeft = Math.ceil((existing.nextEvaluationDate - nowSec) / 86400);
-      this.logger.warn({ msg: 'card_cooldown', pk, requestId, daysLeft });
-      throw new ForbiddenException(
-        `Aún no calificas, inténtalo de nuevo en ${daysLeft} días`,
-      );
+      const nextEvalIso = new Date(existing.nextEvaluationDate * 1000).toISOString();
+      this.logger.warn({ msg: 'card_cooldown', pk, requestId });
+      throw new ForbiddenException({
+        requestId,
+        message: 'No calificas para una tarjeta en este momento.',
+        data: {
+          nextEvaluationDate: nextEvalIso,
+          reason:             'Recent_Evaluation',
+        },
+      });
     }
 
-    // 3. Guardar registro PENDING (PutItem sobreescribe si ya existe con cooldown expirado)
+    // 3. Guardar registro PENDING
     await this.dynamo.put({
       PK:          pk,
       requestId,
@@ -44,7 +62,7 @@ export class CardsService {
       isEvaluated: false,
     });
 
-    // 4. Publicar evento a Kafka con envelope CloudEvents
+    // 4. Publicar evento CloudEvents a Kafka
     const eventData: CardEventData = {
       requestId,
       customer:   dto.customer,
@@ -54,12 +72,18 @@ export class CardsService {
     };
 
     await this.kafka.publish<CardEventData>(TOPICS.CARD_REQUESTED, {
-      source: requestId,               // El requestId identifica el flujo en todos los eventos
+      source: requestId,
       type:   TOPICS.CARD_REQUESTED,
       data:   eventData,
     });
 
     this.logger.log({ msg: 'card_requested', pk, requestId });
-    return { requestId, status: 'PENDING' };
+
+    return {
+      status:    'pending',
+      message:   'Solicitud recibida correctamente. Procesando emisión.',
+      data:      { status: 'PENDING', retryAfter: null },
+      requestId,
+    };
   }
 }
