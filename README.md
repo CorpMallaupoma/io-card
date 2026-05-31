@@ -19,8 +19,8 @@ Cliente HTTP
                                            │
                                            ▼ consume
                                ┌─────────────────────────────┐
-                               │  card-processor  (Consumer)  │
-                               │  Motor de reglas simulado    │
+                               │  card-processor  (Consumer) │
+                               │  Motor de reglas simulado   │
                                │  Retry: 1s → 2s → 4s        │
                                └─────────────────────────────┘
                                         │              │
@@ -40,7 +40,7 @@ Cliente HTTP
 | Mensajería | Apache Kafka (KRaft mode) via KafkaJS |
 | Base de datos | Amazon DynamoDB (Local para dev, AWS para prod) |
 | Logger | nestjs-pino (JSON estructurado) |
-| IaC | AWS CDK (en `infra/`) |
+| IaC | AWS CDK (en `infra/`) | NO CONSTRUIDO
 | Contenedores | Docker Compose |
 
 ---
@@ -217,33 +217,6 @@ docker exec io-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 ### Verificar DynamoDB
 
-> **Windows PowerShell:** tiene un bug conocido en PS5 que strip las comillas dobles en argumentos JSON a ejecutables nativos. Usar las opciones de abajo.
-
-**Opción A — `scan` (PowerShell, sin argumentos JSON — más simple):**
-```powershell
-# Lista todos los registros de la tabla (funciona en PowerShell sin escaping)
-aws dynamodb scan `
-  --endpoint-url http://localhost:8000 `
-  --region us-east-1 `
-  --table-name io-cards `
-  --no-cli-pager
-```
-
-**Opción B — `file://` (PowerShell, para buscar por DNI específico):**
-```powershell
-# Escribe el key a un archivo temporal (evita el problema de escaping)
-'{"PK":{"S":"CUSTOMER#12345678"}}' | Out-File -FilePath "$env:TEMP\key.json" -Encoding utf8 -NoNewline
-
-# Usa file:// para leer el JSON desde el archivo
-aws dynamodb get-item `
-  --endpoint-url http://localhost:8000 `
-  --region us-east-1 `
-  --table-name io-cards `
-  --key "file://$env:TEMP/key.json" `
-  --no-cli-pager
-```
-
-**Opción C — Git Bash (comillas simples funcionan igual que en Linux):**
 ```bash
 aws dynamodb get-item \
   --endpoint-url http://localhost:8000 \
@@ -378,15 +351,3 @@ docker compose down
 docker compose stop
 ```
 
----
-
-## Fases de implementación
-
-| Fase | Descripción | Estado |
-|------|-------------|--------|
-| 1 | Docker Compose: Kafka + DynamoDB Local | ✅ |
-| 2 | Scaffold monorepo NestJS | ✅ |
-| 3 | card-issuer: POST /cards/issue | ✅ |
-| 4 | card-processor: consumer + retry + DLQ | ✅ |
-| 5 | README y documentación | ✅ |
-| 6 | AWS CDK: deploy en nube | 🔲 |

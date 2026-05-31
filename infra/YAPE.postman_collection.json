@@ -1,0 +1,47 @@
+{
+  "info": {
+    "_postman_id": "d02424a2-fd66-49d5-a0bb-dff772713594",
+    "name": "YAPE",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "38183017"
+  },
+  "item": [
+    {
+      "name": "EMISOR",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"customer\": {\r\n        \"documentType\": \"DNI\",\r\n        \"documentNumber\": \"42067894\",\r\n        \"fullName\": \"Juan Perez\",\r\n        \"age\": 25,\r\n        \"email\": \"juan@example.com\"\r\n    },\r\n    \"product\": {\r\n        \"type\": \"VISA\",\r\n        \"currency\": \"PEN\"\r\n    },\r\n    \"forceError\": false\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:3001/cards/issue",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "3001",
+          "path": [
+            "cards",
+            "issue"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
