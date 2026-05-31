@@ -217,31 +217,40 @@ docker exec io-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 ### Verificar DynamoDB
 
-> **Windows PowerShell:** pasar el JSON como variable para evitar el strip de comillas (bug de PS5).
+> **Windows PowerShell:** tiene un bug conocido en PS5 que strip las comillas dobles en argumentos JSON a ejecutables nativos. Usar las opciones de abajo.
 
-**Git Bash / Linux / Mac:**
+**Opción A — `scan` (PowerShell, sin argumentos JSON — más simple):**
+```powershell
+# Lista todos los registros de la tabla (funciona en PowerShell sin escaping)
+aws dynamodb scan `
+  --endpoint-url http://localhost:8000 `
+  --region us-east-1 `
+  --table-name io-cards `
+  --no-cli-pager
+```
+
+**Opción B — `file://` (PowerShell, para buscar por DNI específico):**
+```powershell
+# Escribe el key a un archivo temporal (evita el problema de escaping)
+'{"PK":{"S":"CUSTOMER#12345678"}}' | Out-File -FilePath "$env:TEMP\key.json" -Encoding utf8 -NoNewline
+
+# Usa file:// para leer el JSON desde el archivo
+aws dynamodb get-item `
+  --endpoint-url http://localhost:8000 `
+  --region us-east-1 `
+  --table-name io-cards `
+  --key "file://$env:TEMP/key.json" `
+  --no-cli-pager
+```
+
+**Opción C — Git Bash (comillas simples funcionan igual que en Linux):**
 ```bash
-# Listar tablas
-aws dynamodb list-tables \
-  --endpoint-url http://localhost:8000 \
-  --region us-east-1 --no-cli-pager
-
-# Leer un registro por DNI
 aws dynamodb get-item \
   --endpoint-url http://localhost:8000 \
   --region us-east-1 \
   --table-name io-cards \
-  --key '{"PK":{"S":"CUSTOMER#12345678"}}' --no-cli-pager
-```
-
-**PowerShell:**
-```powershell
-# Listar tablas
-aws dynamodb list-tables --endpoint-url http://localhost:8000 --region us-east-1 --no-cli-pager
-
-# Leer un registro por DNI (usar variable — PowerShell 5 strip comillas en args JSON)
-$key = '{"PK":{"S":"CUSTOMER#12345678"}}'
-aws dynamodb get-item --endpoint-url http://localhost:8000 --region us-east-1 --table-name io-cards --key $key --no-cli-pager
+  --key '{"PK":{"S":"CUSTOMER#12345678"}}' \
+  --no-cli-pager
 ```
 
 ---
