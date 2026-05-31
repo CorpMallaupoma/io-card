@@ -2,7 +2,7 @@ import { Injectable, Logger, ConflictException, ForbiddenException } from '@nest
 import { DynamoService } from '../dynamo/dynamo.service';
 import { KafkaProducerService } from '../kafka/kafka.producer';
 import { IssueCardDto, TOPICS, CardEventData } from '@shared';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';    // Node 20 nativo — evita dependencia ESM de uuid
 
 @Injectable()
 export class CardsService {
@@ -15,7 +15,7 @@ export class CardsService {
 
   async issueCard(dto: IssueCardDto): Promise<{ requestId: string; status: string }> {
     const pk        = `CUSTOMER#${dto.customer.documentNumber}`; // Clave única del cliente
-    const requestId = uuidv4();                                  // ID del flujo completo
+    const requestId = randomUUID();                              // UUID v4 nativo Node 20
 
     // 1. Verificar si el cliente ya tiene tarjeta activa
     const existing = await this.dynamo.getByPk(pk);
