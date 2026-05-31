@@ -217,20 +217,31 @@ docker exec io-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 ### Verificar DynamoDB
 
+> **Windows PowerShell:** pasar el JSON como variable para evitar el strip de comillas (bug de PS5).
+
+**Git Bash / Linux / Mac:**
 ```bash
 # Listar tablas
 aws dynamodb list-tables \
   --endpoint-url http://localhost:8000 \
-  --region us-east-1 \
-  --no-cli-pager
+  --region us-east-1 --no-cli-pager
 
 # Leer un registro por DNI
 aws dynamodb get-item \
   --endpoint-url http://localhost:8000 \
   --region us-east-1 \
   --table-name io-cards \
-  --key '{"PK":{"S":"CUSTOMER#12345678"}}' \
-  --no-cli-pager
+  --key '{"PK":{"S":"CUSTOMER#12345678"}}' --no-cli-pager
+```
+
+**PowerShell:**
+```powershell
+# Listar tablas
+aws dynamodb list-tables --endpoint-url http://localhost:8000 --region us-east-1 --no-cli-pager
+
+# Leer un registro por DNI (usar variable — PowerShell 5 strip comillas en args JSON)
+$key = '{"PK":{"S":"CUSTOMER#12345678"}}'
+aws dynamodb get-item --endpoint-url http://localhost:8000 --region us-east-1 --table-name io-cards --key $key --no-cli-pager
 ```
 
 ---
